@@ -1,0 +1,978 @@
+<!-- v2: New Route workflow fixed. Data is not cleared until CSV is saved and user explicitly confirms. -->
+<!-- Fixed from uploaded Claude code survey.docx: CSS variables, smart quotes, code fences, and map-check button cleaned. -->
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>DTC Stop Survey v2</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+--navy:   #0D1B2A;
+--blue:   #1565C0;
+--sky:    #2196F3;
+--teal:   #00838F;
+--green:  #2E7D32;
+--amber:  #E65100;
+--red:    #C62828;
+--gold:   #F9A825;
+--white:  #FFFFFF;
+--off:    #F5F7FA;
+--border: #DEE3EA;
+--text:   #1A2332;
+--muted:  #6B7A8D;
+--card:   #FFFFFF;
+--shadow: 0 2px 12px rgba(13,27,42,.10);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; background:var(--off); font-family:'Noto Sans',sans-serif; color:var(--text); }
+
+/* ── SCREENS ── */
+.screen { display:none; min-height:100vh; flex-direction:column; }
+.screen.active { display:flex; }
+
+/* ── TOP BAR ── */
+.topbar {
+background:var(--navy);
+padding:14px 16px 12px;
+display:flex; align-items:center; gap:12px;
+position:sticky; top:0; z-index:100;
+}
+.topbar-back {
+background:rgba(255,255,255,.12); border:none; border-radius:8px;
+color:#fff; font-size:18px; padding:6px 12px; cursor:pointer;
+}
+.topbar-title { color:#fff; font-size:15px; font-weight:700; flex:1; }
+.topbar-badge {
+background:var(--gold); color:var(--navy);
+font-size:11px; font-weight:700; padding:3px 8px; border-radius:12px;
+font-family:'Space Mono',monospace;
+}
+
+/* ── WELCOME SCREEN ── */
+#s-welcome {
+background:linear-gradient(160deg, var(--navy) 0%, #1a3a6b 60%, var(--teal) 100%);
+justify-content:center; align-items:center; padding:32px 20px;
+}
+.welcome-logo {
+width:72px; height:72px; background:rgba(255,255,255,.12);
+border-radius:20px; display:flex; align-items:center; justify-content:center;
+font-size:36px; margin-bottom:20px;
+}
+.welcome-title {
+color:#fff; font-size:26px; font-weight:700; text-align:center;
+line-height:1.25; margin-bottom:8px;
+}
+.welcome-sub { color:rgba(255,255,255,.65); font-size:13px; text-align:center; margin-bottom:40px; }
+
+.form-card {
+background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18);
+border-radius:16px; padding:20px; width:100%; max-width:420px;
+backdrop-filter:blur(12px);
+}
+.form-card label { color:rgba(255,255,255,.8); font-size:12px; font-weight:600; display:block; margin-bottom:6px; }
+.form-card select, .form-card input {
+width:100%; padding:12px 14px; border-radius:10px;
+border:1.5px solid rgba(255,255,255,.2);
+background:rgba(255,255,255,.12); color:#fff;
+font-size:14px; font-family:'Noto Sans',sans-serif;
+-webkit-appearance:none; margin-bottom:14px;
+}
+.form-card select option { background:var(--navy); color:#fff; }
+.form-card input::placeholder { color:rgba(255,255,255,.45); }
+
+.btn-primary {
+width:100%; padding:15px; border:none; border-radius:12px;
+background:linear-gradient(135deg,var(--sky),var(--teal));
+color:#fff; font-size:16px; font-weight:700;
+cursor:pointer; letter-spacing:.3px;
+font-family:'Noto Sans',sans-serif;
+box-shadow:0 4px 16px rgba(33,150,243,.35);
+transition:transform .15s, box-shadow .15s;
+}
+.btn-primary:active { transform:scale(.97); box-shadow:none; }
+
+/* ── ROUTE SCREEN ── */
+#s-route { background:var(--off); }
+.route-header {
+background:var(--navy); padding:20px 16px 16px;
+color:#fff;
+}
+.route-info { font-size:13px; color:rgba(255,255,255,.65); margin-bottom:4px; }
+.route-name { font-size:22px; font-weight:700; }
+.route-stats {
+display:grid; grid-template-columns:repeat(3,1fr); gap:8px;
+padding:12px 16px; background:var(--navy);
+}
+.stat-box {
+background:rgba(255,255,255,.1); border-radius:10px;
+padding:8px 10px; text-align:center;
+}
+.stat-val { font-size:22px; font-weight:700; color:var(--gold); font-family:'Space Mono',monospace; }
+.stat-lbl { font-size:10px; color:rgba(255,255,255,.6); margin-top:2px; }
+
+.action-row { display:flex; gap:10px; padding:14px 16px; }
+.btn-action {
+flex:1; padding:13px 10px; border:none; border-radius:12px;
+font-size:14px; font-weight:700; cursor:pointer;
+font-family:'Noto Sans',sans-serif;
+display:flex; align-items:center; justify-content:center; gap:8px;
+transition:transform .12s;
+}
+.btn-action:active { transform:scale(.96); }
+.btn-add { background:var(--sky); color:#fff; }
+.btn-export { background:var(--green); color:#fff; }
+.btn-reset { background:var(--border); color:var(--text); }
+
+.stop-list { flex:1; overflow-y:auto; padding:0 16px 24px; }
+.stop-item {
+background:var(--card); border-radius:14px;
+margin-bottom:10px; overflow:hidden;
+box-shadow:var(--shadow);
+border-left:4px solid var(--sky);
+display:flex; align-items:stretch;
+}
+.stop-item.down { border-left-color:var(--amber); }
+.stop-num {
+background:var(--sky); color:#fff;
+font-size:16px; font-weight:700; font-family:'Space Mono',monospace;
+padding:0 14px; display:flex; align-items:center; justify-content:center;
+min-width:52px;
+}
+.stop-item.down .stop-num { background:var(--amber); }
+.stop-body { padding:12px 14px; flex:1; min-width:0; }
+.stop-proposed { font-size:14px; font-weight:700; color:var(--text); margin-bottom:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.stop-meta { font-size:11px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap; }
+.stop-tag {
+background:var(--off); border-radius:6px;
+padding:2px 7px; font-size:10px; font-weight:600; color:var(--muted);
+}
+.stop-delete {
+background:none; border:none; color:var(--muted);
+padding:0 14px; cursor:pointer; font-size:18px;
+}
+
+.empty-state {
+text-align:center; padding:48px 24px; color:var(--muted);
+}
+.empty-icon { font-size:48px; margin-bottom:12px; }
+.empty-text { font-size:15px; font-weight:600; margin-bottom:6px; color:var(--text); }
+.empty-sub { font-size:13px; }
+
+/* ── ADD STOP SCREEN ── */
+#s-add { background:var(--off); }
+.form-body { flex:1; overflow-y:auto; padding:16px; }
+
+.field-group { margin-bottom:16px; }
+.field-label {
+font-size:11px; font-weight:700; color:var(--muted);
+text-transform:uppercase; letter-spacing:.6px;
+margin-bottom:6px; display:block;
+}
+.field-label .req { color:var(--red); }
+.field-input, .field-select, .field-textarea {
+width:100%; padding:13px 14px; border-radius:12px;
+border:1.5px solid var(--border); background:var(--card);
+font-size:14px; color:var(--text);
+font-family:'Noto Sans',sans-serif;
+transition:border-color .15s;
+-webkit-appearance:none;
+}
+.field-input:focus, .field-select:focus, .field-textarea:focus {
+outline:none; border-color:var(--sky);
+}
+.field-textarea { min-height:70px; resize:vertical; }
+
+.gps-box {
+background:var(--card); border:1.5px solid var(--border);
+border-radius:12px; padding:14px; display:flex;
+align-items:center; gap:12px;
+}
+.gps-icon { font-size:28px; flex-shrink:0; }
+.gps-info { flex:1; min-width:0; }
+.gps-coords { font-size:13px; font-family:'Space Mono',monospace; color:var(--text); margin-bottom:4px; }
+.gps-status { font-size:11px; color:var(--muted); }
+.gps-btn {
+background:var(--sky); color:#fff; border:none;
+border-radius:10px; padding:10px 14px; cursor:pointer;
+font-size:13px; font-weight:700; white-space:nowrap;
+font-family:'Noto Sans',sans-serif;
+transition:background .15s;
+}
+.gps-btn:active { background:var(--blue); }
+.gps-btn.capturing { background:var(--amber); animation:pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.6} }
+
+.seg-control {
+display:flex; background:var(--off); border-radius:12px;
+padding:3px; gap:3px;
+}
+.seg-opt {
+flex:1; padding:10px 8px; border:none; border-radius:10px;
+font-size:13px; font-weight:600; cursor:pointer;
+font-family:'Noto Sans',sans-serif; color:var(--muted);
+background:transparent; transition:all .15s;
+}
+.seg-opt.active { background:var(--card); color:var(--sky); box-shadow:var(--shadow); }
+
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+
+.save-bar {
+padding:14px 16px; background:var(--card);
+border-top:1px solid var(--border);
+box-shadow:0 -2px 12px rgba(0,0,0,.06);
+}
+.btn-save {
+width:100%; padding:15px; border:none; border-radius:12px;
+background:var(--sky); color:#fff; font-size:16px; font-weight:700;
+cursor:pointer; font-family:'Noto Sans',sans-serif;
+transition:background .15s, transform .12s;
+}
+.btn-save:active { background:var(--blue); transform:scale(.98); }
+.btn-save:disabled { background:var(--border); color:var(--muted); }
+
+/* ── TOAST ── */
+#toast {
+position:fixed; bottom:80px; left:50%; transform:translateX(-50%) translateY(20px);
+background:var(--navy); color:#fff;
+padding:10px 20px; border-radius:20px; font-size:13px; font-weight:600;
+opacity:0; transition:all .3s; pointer-events:none; z-index:999;
+white-space:nowrap;
+}
+#toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ── SECTION HEADERS ── */
+.section-head {
+font-size:11px; font-weight:700; color:var(--muted);
+text-transform:uppercase; letter-spacing:.6px;
+padding:12px 0 8px;
+}
+
+.dir-label {
+display:inline-block; font-size:11px; font-weight:700;
+padding:3px 10px; border-radius:20px; margin-bottom:10px;
+}
+.dir-up { background:#E3F2FD; color:var(--blue); }
+.dir-down { background:#FFF3E0; color:var(--amber); }
+
+/* ── EXPORT MODAL ── */
+.modal-overlay {
+display:none; position:fixed; inset:0;
+background:rgba(13,27,42,.75); z-index:200;
+align-items:flex-end; justify-content:center;
+}
+.modal-overlay.open { display:flex; }
+.modal {
+background:var(--card); border-radius:24px 24px 0 0;
+padding:24px 20px 36px; width:100%; max-width:480px;
+animation:slideUp .25s ease;
+}
+@keyframes slideUp { from{transform:translateY(60px);opacity:0} to{transform:translateY(0);opacity:1} }
+.modal-title { font-size:18px; font-weight:700; margin-bottom:6px; }
+.modal-sub { font-size:13px; color:var(--muted); margin-bottom:20px; }
+.modal-stat {
+background:var(--off); border-radius:12px; padding:12px 16px;
+display:flex; align-items:center; gap:12px; margin-bottom:12px;
+}
+.modal-stat-val { font-size:24px; font-weight:700; color:var(--sky); font-family:'Space Mono',monospace; }
+.modal-stat-lbl { font-size:12px; color:var(--muted); }
+.modal-btns { display:flex; flex-direction:column; gap:10px; margin-top:16px; }
+.btn-modal {
+width:100%; padding:14px; border:none; border-radius:12px;
+font-size:14px; font-weight:700; cursor:pointer;
+font-family:'Noto Sans',sans-serif;
+}
+.btn-dl { background:var(--green); color:#fff; }
+.btn-close-modal { background:var(--off); color:var(--text); }
+</style>
+
+</head>
+<body>
+
+<!-- ══ SCREEN 1: WELCOME ══════════════════════════════════════ -->
+
+<div id="s-welcome" class="screen active">
+  <div style="text-align:center;width:100%;max-width:420px">
+    <div class="welcome-logo">🚌</div>
+    <div class="welcome-title">DTC Bus Stop<br>Field Survey</div>
+    <div class="welcome-sub">Depot-wise ground verification of bus stops<br>Record coordinates, names & infrastructure</div>
+
+
+<div class="form-card">
+  <label>Depot</label>
+  <select id="w-depot">
+        <option value="">— Select Depot —</option>
+    <option>MUNDHELA KALAN DEPOT (MKD)</option>
+    <option>RAJGHAT DEPOT-2 (RGD)</option>
+    <option>ROHINI DEPOT-37(1) (RHN 37 (1))</option>
+    <option>BBM DEPOT-1 (BBM-1)</option>
+    <option>INDRAPRASTHA DEPOT (IPD)</option>
+    <option>ROHINI SEC-37 (II) (RHN-37-II)</option>
+    <option>HASANPUR DEPOT (HPD)</option>
+    <option>WAZIRPUR DEPOT (WPD)</option>
+    <option>SUBHASH PLACE DEPOT (SBPLD)</option>
+    <option>ROHINI DEPOT-1 (RHND-1)</option>
+    <option>ROHINI DEPOT-2 (RHND-2)</option>
+    <option>GTK DEPOT (GTK)</option>
+    <option>NANGLOI DEPOT (NLD)</option>
+    <option>KALKA JI DEPOT (KJD)</option>
+    <option>SHRI NIWAS PURI DEPOT (SNPD)</option>
+    <option>SUKHDEV VIHAR DEPOT (SVD)</option>
+    <option>AMBEDKAR NAGAR DEPOT (AND)</option>
+    <option>TEHKAND DEPOT (TKD)</option>
+    <option>NEHRU PLACE DEPOT (NPLD)</option>
+    <option>NANDNAGRI DEPOT (NND)</option>
+    <option>GAZIPUR DEPOT (GPD)</option>
+    <option>KESHOPUR DEPOT (KPD)</option>
+    <option>MAYAPURI DEPOT (MPD)</option>
+    <option>NARAINA DEPOT (ND)</option>
+    <option>SHADIPUR DEPOT (SPD)</option>
+    <option>DWARKA SEC-2 DEPOT (DWS-2)</option>
+    <option>PEERAGARHI DEPOT (PGD)</option>
+    <option>HARI NAGAR DEPOT-3 (HND-3)</option>
+    <option>REWLA KHANPUR DEPOT (REWLA)</option>
+    <option>DWARKA SEC-22 DEPOT (DWS-22)</option>
+    <option>BAWANA DEPOT-1 (BD-1)</option>
+    <option>BAWANA DEPOT-5 (BD-5)</option>
+    <option>RANIKHERA DEPOT-1 (RKD-I)</option>
+    <option>RANIKHERA DEPOT-2 (RKD-II)</option>
+    <option>RANI KHERA DEPOT-3 (RKD-III)</option>
+    <option>GHUMANHERA DEPOT-1 (GHD-I)</option>
+    <option>GHUMANHERE DEPOT-2 (GHD-II)</option>
+    <option>BURARI DEPOT (BRD-1)</option>
+    <option>SHASTRI PARK DMRC DEPOT (SSPD)</option>
+    <option>MAJLIS PARK DEPOT (MJPD)</option>
+    <option>RAJGHAT DEPOT 3 (RJD-3)</option>
+    <option>EAST VINOD NAGAR DEPOT (EVND)</option>
+    <option>KAIR DEPOT (KD)</option>
+    <option>OKHLA 4 DEPOT (OKD4)</option>
+    <option>KUSHAK NALLAH DEPOT (KND)</option>
+    <option>NARELA EV DEPOT (NDEV)</option>
+    <option>DWARKA MAIN DEPOT (DWK)</option>
+    <option>GAZIPUR CLUSTER (GPDCL)</option>
+    <option>RITHALA DEPOT (RITHALA)</option>
+    <option>KOHAT ENCLAVE (KOHAT)</option>
+  </select>
+
+  <label>Route Number</label>
+  <input id="w-route" type="text" placeholder="e.g. 120, 544, 309, 578..." autocapitalize="characters">
+
+  <label>Surveyor Name</label>
+  <input id="w-name" type="text" placeholder="Your name">
+
+  <label>Survey Date</label>
+  <input id="w-date" type="date">
+
+  <button class="btn-primary" onclick="startSurvey()">Start Survey →</button>
+</div>
+
+<div style="color:rgba(255,255,255,.4);font-size:11px;margin-top:20px;line-height:1.6">
+  Data is saved locally on this device<br>
+  Export as CSV at end of survey
+</div>
+
+
+  </div>
+</div>
+
+<!-- ══ SCREEN 2: ROUTE (stop list) ═══════════════════════════ -->
+
+<div id="s-route" class="screen">
+  <div class="route-header">
+    <div class="route-info" id="r-depotname">NPLD Depot · Surveyor: —</div>
+    <div class="route-name" id="r-routename">Route —</div>
+    <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:3px" id="r-date">—</div>
+  </div>
+
+  <div class="route-stats">
+    <div class="stat-box">
+      <div class="stat-val" id="r-total">0</div>
+      <div class="stat-lbl">Total Stops</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-val" id="r-up">0</div>
+      <div class="stat-lbl">UP Direction</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-val" id="r-dn">0</div>
+      <div class="stat-lbl">DOWN Direction</div>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <button class="btn-action btn-add" onclick="showAdd()">
+      <span>＋</span> Add Stop
+    </button>
+    <button class="btn-action btn-export" onclick="showExport()">
+      <span>↓</span> Export
+    </button>
+    <button class="btn-action btn-reset" onclick="newRoute()" style="flex:0.6;font-size:12px">
+      New Route
+    </button>
+  </div>
+
+  <div style="padding:0 16px">
+    <div class="seg-control">
+      <button class="seg-opt active" id="tab-all" onclick="filterStops('all')">All</button>
+      <button class="seg-opt" id="tab-up" onclick="filterStops('UP')">⬆ UP</button>
+      <button class="seg-opt" id="tab-dn" onclick="filterStops('DOWN')">⬇ DOWN</button>
+    </div>
+  </div>
+
+  <div class="stop-list" id="stop-list">
+    <div class="empty-state">
+      <div class="empty-icon">📍</div>
+      <div class="empty-text">No stops recorded yet</div>
+      <div class="empty-sub">Tap "Add Stop" to record your first stop</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SCREEN 3: ADD STOP ═════════════════════════════════════ -->
+
+<div id="s-add" class="screen">
+  <div class="topbar">
+    <button class="topbar-back" onclick="showRoute()">←</button>
+    <div class="topbar-title" id="add-title">Add Stop</div>
+    <div class="topbar-badge" id="add-seq">#1</div>
+  </div>
+
+  <div class="form-body">
+
+
+<!-- DIRECTION & SEQUENCE -->
+<div class="field-group">
+  <span class="field-label">Direction <span class="req">*</span></span>
+  <div class="seg-control">
+    <button class="seg-opt active" id="dir-UP" onclick="setDir('UP')">⬆ UP</button>
+    <button class="seg-opt" id="dir-DOWN" onclick="setDir('DOWN')">⬇ DOWN</button>
+  </div>
+</div>
+
+<!-- GPS CAPTURE -->
+<div class="field-group">
+  <span class="field-label">GPS Coordinates <span class="req">*</span></span>
+  <div class="gps-box">
+    <div class="gps-icon" id="gps-icon">📍</div>
+    <div class="gps-info">
+      <div class="gps-coords" id="gps-coords">Not captured yet</div>
+      <div class="gps-status" id="gps-status">Stand at the boarding point, then tap →</div>
+    </div>
+    <button class="gps-btn" id="gps-btn" onclick="captureGPS()">Capture</button>
+    <button class="gps-btn" id="gps-map-btn" onclick="openCapturedMap()" style="display:none;background:var(--green)">Map</button>
+  </div>
+</div>
+
+<!-- STOP NAMES -->
+<div class="field-group">
+  <span class="field-label">Proposed Stop Name <span class="req">*</span></span>
+  <input class="field-input" id="f-proposed" type="text"
+    placeholder="Passenger-recognised name (e.g. Rajouri Garden Metro Station Gate 1 – towards Punjabi Bagh)"
+    autocorrect="off" autocapitalize="words">
+</div>
+
+<div class="field-group">
+  <span class="field-label">Stop Base Name</span>
+  <input class="field-input" id="f-basename" type="text"
+    placeholder="Base location name without direction suffix"
+    autocorrect="off" autocapitalize="words">
+</div>
+
+<div class="field-group">
+  <span class="field-label">Direction Label</span>
+  <input class="field-input" id="f-dirlabel" type="text"
+    placeholder="e.g. towards Punjabi Bagh, towards Nangloi"
+    autocorrect="off" autocapitalize="words">
+</div>
+
+<div class="field-group">
+  <span class="field-label">Old / Existing Stop Name</span>
+  <input class="field-input" id="f-oldname" type="text"
+    placeholder="Name in current DTC records (if known)"
+    autocorrect="off" autocapitalize="words">
+</div>
+
+<!-- STOP TYPE & INFRA -->
+<div class="grid-2">
+  <div class="field-group">
+    <span class="field-label">Stop Type <span class="req">*</span></span>
+    <select class="field-select" id="f-type">
+      <option value="">— Select —</option>
+      <option>Metro Station</option>
+      <option>Terminal</option>
+      <option>Hospital</option>
+      <option>School / College</option>
+      <option>Market</option>
+      <option>Village</option>
+      <option>Crossing / Chowk</option>
+      <option>Depot</option>
+      <option>Railway Station</option>
+      <option>ISBT / Bus Stand</option>
+      <option>Roadside</option>
+      <option>Other</option>
+    </select>
+  </div>
+
+  <div class="field-group">
+    <span class="field-label">Infrastructure <span class="req">*</span></span>
+    <select class="field-select" id="f-infra">
+      <option value="">— Select —</option>
+      <option>Bus Queue Shelter (BQS)</option>
+      <option>Pole Only</option>
+      <option>Board Only</option>
+      <option>Pole + Board</option>
+      <option>Nothing</option>
+    </select>
+  </div>
+</div>
+
+<!-- LANDMARK -->
+<div class="field-group">
+  <span class="field-label">Nearby Landmark / Gate / Bay</span>
+  <input class="field-input" id="f-landmark" type="text"
+    placeholder="Metro gate, terminal bay, hospital gate, school name…"
+    autocorrect="off" autocapitalize="words">
+</div>
+
+<!-- REMARKS -->
+<div class="field-group">
+  <span class="field-label">Remarks</span>
+  <textarea class="field-textarea" id="f-remarks"
+    placeholder="Road safety issue, wrong old coordinate, route deviation, any special note…"></textarea>
+</div>
+
+<div style="height:8px"></div>
+
+
+  </div>
+
+  <div class="save-bar">
+    <button class="btn-save" id="save-btn" onclick="saveStop()">Save Stop →</button>
+  </div>
+</div>
+
+<!-- ══ EXPORT MODAL ═══════════════════════════════════════════ -->
+
+<div id="export-modal" class="modal-overlay" onclick="closeExport(event)">
+  <div class="modal">
+    <div class="modal-title">Export Survey Data</div>
+    <div class="modal-sub" id="exp-sub">CSV file ready for submission to central team</div>
+
+
+<div class="modal-stat">
+  <div>
+    <div class="modal-stat-val" id="exp-count">0</div>
+    <div class="modal-stat-lbl">stops recorded</div>
+  </div>
+  <div style="flex:1;padding-left:12px">
+    <div style="font-size:13px;font-weight:600" id="exp-route">Route —</div>
+    <div style="font-size:12px;color:var(--muted)" id="exp-depot">Depot —</div>
+    <div style="font-size:12px;color:var(--muted)" id="exp-surveyor">Surveyor —</div>
+  </div>
+</div>
+
+<div id="exp-warn" style="display:none;background:#FFF3E0;border-radius:10px;padding:10px 14px;font-size:12px;color:var(--amber);margin-bottom:8px">
+  ⚠️ Some stops are missing GPS coordinates. Please capture coordinates before final submission.
+</div>
+
+<div class="modal-btns">
+  <button class="btn-modal btn-dl" onclick="downloadCSV()">⬇ Download CSV</button>
+  <button class="btn-modal" id="exp-clear-btn" onclick="clearAfterSavedCSV()" style="display:none;background:var(--red);color:#fff">I have saved CSV — Start New Route</button>
+  <button class="btn-modal btn-close-modal" onclick="closeExportModal()">Continue Surveying</button>
+</div>
+
+
+  </div>
+</div>
+
+<!-- ══ TOAST ═══════════════════════════════════════════════════ -->
+
+<div id="toast"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────
+let session = {};
+let stops = [];
+let editingStop = null;
+let pendingNewRoute = false;
+let currentFilter = 'all';
+let currentDir = 'UP';
+let capturedLat = null, capturedLon = null, capturedAcc = null;
+
+const STORAGE_KEY = 'dtc_survey_stops';
+const SESSION_KEY = 'dtc_survey_session';
+
+// ── INIT ───────────────────────────────────────────────────────
+window.onload = () => {
+  // Set today's date
+  document.getElementById('w-date').value = new Date().toISOString().split('T')[0];
+  // Restore session if exists
+  const saved = localStorage.getItem(SESSION_KEY);
+  const savedStops = localStorage.getItem(STORAGE_KEY);
+  if (saved && savedStops) {
+    try {
+      session = JSON.parse(saved);
+      stops = JSON.parse(savedStops);
+      if (session.depot && session.route && stops.length > 0) {
+        if (confirm(`Resume previous survey?\nDepot: ${session.depot} | Route: ${session.route} | ${stops.length} stops recorded`)) {
+          showRoute();
+          return;
+        }
+      }
+    } catch(e) {}
+  }
+};
+
+// ── SCREENS ────────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// ── START SURVEY ───────────────────────────────────────────────
+function startSurvey() {
+  const depot = document.getElementById('w-depot').value;
+  const route = document.getElementById('w-route').value.trim().toUpperCase();
+  const name  = document.getElementById('w-name').value.trim();
+  const date  = document.getElementById('w-date').value;
+  if (!depot) { toast('Please select a depot'); return; }
+  if (!route) { toast('Please enter a route number'); return; }
+  if (!name)  { toast('Please enter your name'); return; }
+  session = { depot, route, surveyor: name, date };
+  stops = [];
+  saveSession();
+  showRoute();
+}
+
+function newRoute() {
+  if (stops.length > 0) {
+    pendingNewRoute = true;
+    showExport();
+    toast('Export CSV first. Clear only after file is saved.');
+    return;
+  }
+  clearSurveyAndShowWelcome();
+}
+
+function clearSurveyAndShowWelcome() {
+  stops = [];
+  session = {};
+  pendingNewRoute = false;
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(SESSION_KEY);
+  // Reset welcome fields except survey date
+  const depotEl = document.getElementById('w-depot');
+  const routeEl = document.getElementById('w-route');
+  const nameEl = document.getElementById('w-name');
+  if (depotEl) depotEl.value = '';
+  if (routeEl) routeEl.value = '';
+  if (nameEl) nameEl.value = '';
+  showScreen('s-welcome');
+}
+
+function clearAfterSavedCSV() {
+  if (!confirm('Clear this route survey and start a new route?\n\nUse this only after confirming that the CSV has been downloaded/saved/shared.')) return;
+  clearSurveyAndShowWelcome();
+}
+
+// ── ROUTE SCREEN ───────────────────────────────────────────────
+function showRoute() {
+  document.getElementById('r-depotname').textContent = `${session.depot} · ${session.surveyor}`;
+  document.getElementById('r-routename').textContent = `Route ${session.route}`;
+  document.getElementById('r-date').textContent = formatDate(session.date);
+  updateStats();
+  renderList();
+  showScreen('s-route');
+}
+
+function updateStats() {
+  const up = stops.filter(s => s.dir === 'UP').length;
+  const dn = stops.filter(s => s.dir === 'DOWN').length;
+  document.getElementById('r-total').textContent = stops.length;
+  document.getElementById('r-up').textContent = up;
+  document.getElementById('r-dn').textContent = dn;
+}
+
+function filterStops(f) {
+  currentFilter = f;
+  ['all','up','dn'].forEach(t => {
+    document.getElementById('tab-'+t).classList.remove('active');
+  });
+  const map = {all:'tab-all', UP:'tab-up', DOWN:'tab-dn'};
+  document.getElementById(map[f] || 'tab-all').classList.add('active');
+  renderList();
+}
+
+function renderList() {
+  const list = document.getElementById('stop-list');
+  let filtered = currentFilter === 'all' ? stops : stops.filter(s => s.dir === currentFilter);
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">📍</div>
+      <div class="empty-text">No stops${currentFilter!=='all'?' in '+currentFilter+' direction':''} yet</div>
+      <div class="empty-sub">Tap "Add Stop" to begin recording</div>
+    </div>`;
+    return;
+  }
+  list.innerHTML = filtered.map((s, i) => {
+    const isDown = s.dir === 'DOWN';
+    const hasGPS = s.lat && s.lon;
+    return `<div class="stop-item ${isDown?'down':''}" id="si-${s.id}">
+      <div class="stop-num">${s.seq}</div>
+      <div class="stop-body">
+        <div class="stop-proposed">${s.proposed || '(name pending)'}</div>
+        <div class="stop-meta">
+          <span class="stop-tag">${s.dir}</span>
+          ${s.type ? `<span class="stop-tag">${s.type}</span>` : ''}
+          ${s.infra ? `<span class="stop-tag">${s.infra.replace('Bus Queue Shelter (BQS)','BQS')}</span>` : ''}
+          ${hasGPS ? `<span class="stop-tag" style="color:var(--green)">📍 ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}</span>` : `<span class="stop-tag" style="color:var(--red)">⚠ No GPS</span>`}
+        </div>
+      </div>
+      <button class="stop-delete" onclick="deleteStop('${s.id}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+// ── ADD STOP ───────────────────────────────────────────────────
+function showAdd() {
+  resetForm();
+  // Auto-set direction based on last entry
+  const lastStop = stops[stops.length - 1];
+  if (lastStop) setDir(lastStop.dir);
+  updateSeqBadge();
+  showScreen('s-add');
+}
+
+function resetForm() {
+  capturedLat = null; capturedLon = null; capturedAcc = null;
+  document.getElementById('gps-coords').textContent = 'Not captured yet';
+  document.getElementById('gps-status').textContent = 'Stand at the boarding point, then tap →';
+  document.getElementById('gps-icon').textContent = '📍';
+  document.getElementById('gps-btn').textContent = 'Capture';
+  document.getElementById('gps-btn').className = 'gps-btn';
+  const mapBtn = document.getElementById('gps-map-btn');
+  if (mapBtn) mapBtn.style.display = 'none';
+  ['f-proposed','f-basename','f-dirlabel','f-oldname','f-landmark','f-remarks'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('f-type').value = '';
+  document.getElementById('f-infra').value = '';
+  setDir('UP');
+}
+
+function setDir(dir) {
+  currentDir = dir;
+  ['UP','DOWN'].forEach(d => {
+    document.getElementById('dir-'+d).classList.toggle('active', d === dir);
+  });
+  updateSeqBadge();
+}
+
+function updateSeqBadge() {
+  const dirStops = stops.filter(s => s.dir === currentDir);
+  document.getElementById('add-seq').textContent = '#' + (dirStops.length + 1);
+  document.getElementById('add-title').textContent = `Add Stop — ${currentDir}`;
+}
+
+// ── GPS CAPTURE ────────────────────────────────────────────────
+function captureGPS() {
+  if (!navigator.geolocation) {
+    toast('GPS not available on this device');
+    return;
+  }
+  const btn = document.getElementById('gps-btn');
+  const status = document.getElementById('gps-status');
+  const icon = document.getElementById('gps-icon');
+  btn.textContent = '...'; btn.className = 'gps-btn capturing';
+  status.textContent = 'Getting location…'; icon.textContent = '🔄';
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      capturedLat = pos.coords.latitude;
+      capturedLon = pos.coords.longitude;
+      capturedAcc = pos.coords.accuracy;
+      document.getElementById('gps-coords').textContent =
+        `${capturedLat.toFixed(6)}, ${capturedLon.toFixed(6)}`;
+      status.textContent = `Accuracy: ±${Math.round(capturedAcc)}m · ${new Date().toLocaleTimeString()}`;
+      icon.textContent = '✅';
+      btn.textContent = 'Re-capture'; btn.className = 'gps-btn';
+      const mapBtn = document.getElementById('gps-map-btn');
+      if (mapBtn) mapBtn.style.display = 'inline-block';
+      toast('Location captured!');
+    },
+    err => {
+      icon.textContent = '❌';
+      status.textContent = 'Failed: ' + (err.code === 1 ? 'Location permission denied' : 'Could not get location');
+      btn.textContent = 'Try Again'; btn.className = 'gps-btn';
+      toast('GPS error — ensure location permission is enabled');
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
+function openCapturedMap() {
+  if (!capturedLat || !capturedLon) {
+    toast('Capture GPS first');
+    return;
+  }
+  const url = `https://www.google.com/maps?q=${capturedLat},${capturedLon}`;
+  window.open(url, '_blank');
+}
+
+// ── SAVE STOP ──────────────────────────────────────────────────
+function saveStop() {
+  const proposed = document.getElementById('f-proposed').value.trim();
+  const type     = document.getElementById('f-type').value;
+  const infra    = document.getElementById('f-infra').value;
+
+  if (!proposed) { toast('Proposed stop name is required'); return; }
+  if (!type)     { toast('Please select stop type'); return; }
+  if (!infra)    { toast('Please select infrastructure status'); return; }
+  if (!capturedLat) {
+    if (!confirm('No GPS coordinates captured. Save anyway?\n\nYou can note the location in Remarks.')) return;
+  }
+
+  const dirStops = stops.filter(s => s.dir === currentDir);
+  const stop = {
+    id: Date.now().toString(),
+    depot:    session.depot,
+    route:    session.route,
+    surveyor: session.surveyor,
+    date:     session.date,
+    dir:      currentDir,
+    seq:      dirStops.length + 1,
+    proposed: proposed,
+    basename: document.getElementById('f-basename').value.trim(),
+    dirlabel: document.getElementById('f-dirlabel').value.trim(),
+    oldname:  document.getElementById('f-oldname').value.trim(),
+    type:     type,
+    infra:    infra,
+    landmark: document.getElementById('f-landmark').value.trim(),
+    remarks:  document.getElementById('f-remarks').value.trim(),
+    lat:      capturedLat,
+    lon:      capturedLon,
+    accuracy: capturedAcc ? Math.round(capturedAcc) : null,
+    ts:       new Date().toISOString(),
+  };
+
+  stops.push(stop);
+  saveStops();
+  updateStats();
+  renderList();
+  toast(`✓ Stop #${stop.seq} (${stop.dir}) saved`);
+  showRoute();
+}
+
+function deleteStop(id) {
+  if (!confirm('Delete this stop?')) return;
+  const stop = stops.find(s => s.id === id);
+  if (!stop) return;
+  // Remove and resequence same direction
+  stops = stops.filter(s => s.id !== id);
+  stops.filter(s => s.dir === stop.dir).sort((a,b) => a.seq - b.seq).forEach((s,i) => s.seq = i+1);
+  saveStops();
+  updateStats();
+  renderList();
+  toast('Stop deleted');
+}
+
+// ── EXPORT ─────────────────────────────────────────────────────
+function showExport() {
+  const noGPS = stops.filter(s => !s.lat).length;
+  document.getElementById('exp-count').textContent = stops.length;
+  document.getElementById('exp-route').textContent = 'Route ' + session.route;
+  document.getElementById('exp-depot').textContent = session.depot;
+  document.getElementById('exp-surveyor').textContent = session.surveyor + ' · ' + formatDate(session.date);
+  document.getElementById('exp-sub').textContent =
+    pendingNewRoute
+      ? `Export Route ${session.route} before starting another route`
+      : `${session.depot} · Route ${session.route} · ${formatDate(session.date)}`;
+
+  const warnEl = document.getElementById('exp-warn');
+  const clearBtn = document.getElementById('exp-clear-btn');
+  if (clearBtn) clearBtn.style.display = pendingNewRoute ? 'block' : 'none';
+
+  if (pendingNewRoute) {
+    warnEl.style.display = 'block';
+    warnEl.textContent = '⚠️ First download/save/share the CSV. Then tap “I have saved CSV — Start New Route”. Data will not be cleared automatically.';
+  } else {
+    warnEl.style.display = noGPS > 0 ? 'block' : 'none';
+    if (noGPS > 0) warnEl.textContent =
+      `⚠️ ${noGPS} stop${noGPS>1?'s':''} missing GPS coordinates. Capture before final submission.`;
+  }
+  document.getElementById('export-modal').classList.add('open');
+}
+
+function closeExport(e) {
+  if (e.target === document.getElementById('export-modal')) closeExportModal();
+}
+function closeExportModal() {
+  pendingNewRoute = false;
+  const clearBtn = document.getElementById('exp-clear-btn');
+  if (clearBtn) clearBtn.style.display = 'none';
+  document.getElementById('export-modal').classList.remove('open');
+}
+
+function downloadCSV() {
+  if (!stops.length) { toast('No stops to export'); return; }
+  const cols = [
+    'Depot','Route No.','Direction','Seq No.',
+    'Proposed Stop Name','Stop Base Name','Direction Label','Old Stop Name',
+    'Stop Type','Infrastructure',
+    'Latitude','Longitude','GPS Accuracy (m)','Nearby Landmark / Gate / Bay',
+    'Remarks','Surveyor','Survey Date','Timestamp'
+  ];
+  const rows = stops.map(s => [
+    s.depot, s.route, s.dir, s.seq,
+    s.proposed, s.basename, s.dirlabel, s.oldname,
+    s.type, s.infra,
+    s.lat || '', s.lon || '', s.accuracy || '',
+    s.landmark, s.remarks,
+    s.surveyor, s.date, s.ts
+  ].map(v => `"${String(v).replace(/"/g,'""')}"`).join(','));
+
+  const csv = [cols.join(','), ...rows].join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `DTC_StopSurvey_${session.depot}_Route${session.route}_${session.date}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV downloaded! Check that the file is saved.');
+  // Data is intentionally NOT cleared here.
+  // Use “I have saved CSV — Start New Route” when starting another route.
+  if (!pendingNewRoute) closeExportModal();
+}
+
+// ── STORAGE ────────────────────────────────────────────────────
+function saveStops()   { localStorage.setItem(STORAGE_KEY, JSON.stringify(stops)); }
+function saveSession() { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); }
+
+// ── HELPERS ────────────────────────────────────────────────────
+function formatDate(d) {
+  if (!d) return '—';
+  const [y,m,dd] = d.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${dd} ${months[parseInt(m)-1]} ${y}`;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+
+</body>
+</html>
